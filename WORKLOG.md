@@ -894,3 +894,12 @@
 - **交接:** `cargo publish` 按既定边界交用户执行(crates.io token 是账户所有者的)。发布后验证 `max_version==0.4.0`。
 - **Tests/Benchmark:** 发布不涉代码;HEAD = bfd98bf 的验证状态(81 lib + 集成全绿、ast ~136 MiB/s)。
 - **Regression?** none。
+
+---
+
+## [2026-08-02] Adoption readiness:一分钟试用、原生二进制发布、贡献入口
+
+- **Change:** README 首屏改为可复制执行的 quickstart,新增已验证的 `examples/quickstart.xml`;tag release workflow 为 Linux x86_64、Intel Mac、Apple Silicon Mac 原生构建,逐个运行 `wikrs --version`,打包并生成统一 `SHA256SUMS`,也支持手动回填既有 tag。补齐 bug/feature issue forms、PR 模板、CONTRIBUTING 和发布手册;GitHub Discussions、docs.rs homepage 及 8 个领域 topics 已启用。
+- **Tests:** CI 新增 README quickstart 精确输出门;本地 quickstart 输出与文档一致。`actionlint` 全绿;`cargo fmt --all -- --check`、`cargo clippy --all-targets --all-features -- -D warnings`、`cargo test --all-features` 全绿(81 lib + 16 CLI + 集成/doc tests;1 条既有 HTML conformance ignored)。parser/输出契约未变,无需改 parserTests 或 coverage baseline。
+- **Benchmark:** 不涉热路径。当前本机 criterion 中位数:ast 131.3 MiB/s、strip 115.8 MiB/s、parse_wiki_text 297.9 MiB/s;README scoreboard 与日期同步。
+- **Regression?** none;criterion 相对本地上一轮显示 ast +10.1%,strip -1.7%(噪声阈值内),参考项 -0.6%。

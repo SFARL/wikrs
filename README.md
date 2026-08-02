@@ -1,10 +1,49 @@
 # wikrs
 
-**Fast, honest wikitext extraction and parsing — in Rust.**
+**Fast, honest wikitext extraction and parsing in Rust.**
 
-> **Status: 🚧 Stage 2 engine is the default.** wikitext → clean text, **RAG-ready sections JSONL** (new in 0.2.0), or a structured AST, with **honest diagnostics that travel with the output** (structured `diagnostics` in the JSONL/sections records, `--stats` tiers, and a `--fail-on` exit gate — new in 0.4.0), ~32× WikiExtractor, CLI, tested — **validated on the full English Wikipedia** (7.19M articles, 98.0% clean conversion, **7.4 minutes** on a laptop with parallel multistream decoding). ~49% of MediaWiki parserTests parse with zero diagnostics, climbing. **On [crates.io](https://crates.io/crates/wikrs)** — `cargo install wikrs` (CLI) or `cargo add wikrs` (library).
+[![CI](https://github.com/SFARL/wikrs/actions/workflows/ci.yml/badge.svg)](https://github.com/SFARL/wikrs/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/wikrs.svg)](https://crates.io/crates/wikrs)
+[![docs.rs](https://docs.rs/wikrs/badge.svg)](https://docs.rs/wikrs)
+[![license](https://img.shields.io/crates/l/wikrs.svg)](LICENSE-APACHE)
 
----
+Turn Wikipedia XML dumps directly into clean text, JSONL, RAG-ready sections, or GFM Markdown. When wikrs cannot faithfully handle a construct, it emits a diagnostic instead of silently returning plausible but wrong output.
+
+Validated on the full English Wikipedia: 7.19 million articles in 7.4 minutes on a laptop with parallel multistream decoding, with 98.0% residual-markup-clean conversion. On a full simplewiki dump, wikrs is measured at about 32x WikiExtractor throughput.
+
+## Quick start
+
+Install the CLI and run the committed sample dump:
+
+```bash
+cargo install wikrs
+curl -fsSL https://raw.githubusercontent.com/SFARL/wikrs/main/examples/quickstart.xml \
+  -o /tmp/wikrs-quickstart.xml
+wikrs --input /tmp/wikrs-quickstart.xml --format jsonl
+```
+
+Output:
+
+```json
+{"title":"Earth","text":"Earth is a planet.","diagnostics":[]}
+```
+
+For a real multistream dump, add its companion index to decode streams in parallel:
+
+```bash
+wikrs --input enwiki-latest-pages-articles-multistream.xml.bz2 \
+  --index enwiki-latest-pages-articles-multistream-index.txt.bz2 \
+  --format sections > sections.jsonl
+```
+
+Install the Rust library with `cargo add wikrs`. Prebuilt Linux x86_64, Intel Mac, and Apple Silicon Mac binaries are attached to each GitHub release.
+
+## Why wikrs?
+
+- **Fast dump-native pipeline.** Streams `.xml` and `.xml.bz2` without loading the dump into memory.
+- **Honest output.** Structured diagnostics travel with JSONL and sections output; `--fail-on unsupported` turns them into a pipeline gate.
+- **Useful structure.** Choose plain text, structured AST, flat sections for RAG, or round-trip-tested GFM Markdown.
+- **Deliberate scope.** Templates are dropped and flagged rather than partially expanded at much lower throughput.
 
 ## What is this?
 
@@ -17,14 +56,14 @@ The de-facto tool for that, [WikiExtractor](https://github.com/attardi/wikiextra
 - **Floor — a faster WikiExtractor.** wikitext → clean plain text, **measured ~22× faster** than WikiExtractor on an 8 MB dump (it's Rust; see [Benchmarks](#benchmarks--test-status)). Drop-in for the "I just need the text" use case.
 - **Ceiling — a modern wikitext engine.** A structured AST that preserves tables, link anchor text, and document structure — and that **emits a diagnostic when it hits input it can't faithfully handle, instead of silently corrupting the output.**
 
-## Usage
+## CLI reference
 
-Install from crates.io (`cargo install wikrs`) or build from source:
+Build from source:
 
 ```bash
 cargo build --release
 
-# wikitext dump  ->  clean plain text (or JSON Lines)
+# wikitext dump -> clean plain text (or JSON Lines)
 ./target/release/wikrs --input enwiki-latest-pages-articles-multistream.xml.bz2 --format jsonl > out.jsonl
 
 # report the conversion rate instead of writing pages
@@ -87,7 +126,7 @@ The headline metric: a **precision/coverage differential vs Parsoid** on real pa
 
 > Kept current on every change via the project's `wikrs-dev-workflow` skill. Methodology: [docs/TESTING.md](docs/TESTING.md).
 
-_Last updated: 2026-07-06_
+_Last updated: 2026-08-02_
 
 - **Tests:** green — `cargo test --all-features`
 - **⚡ vs WikiExtractor** (end-to-end, identical `bench-compare` harness): on the **full real simplewiki dump** (1.67 GB, 281,799 articles, 2026-06 snapshot, 10-core Apple Silicon) wikrs is **~32× faster** — 5.2 s / **322 MB/s** vs WikiExtractor 164 s / 10.2 MB/s. Single-core, wikrs is **~150 MiB/s** end-to-end (it parallelises across cores; WikiExtractor streaming to one stdout does not). On the original 8.3 MB *synthetic* dump the figure was ~22× — **conservative, not inflated**: tiny inputs are dominated by wikrs's process-start overhead (a 16 MB slice shows only ~5× for the same reason), so the real full-dump gap is *wider*. **Fairness:** WikiExtractor ran with its **default parallelism** (`cpu_count() − 1` = 9 worker processes on the test machine; we verified its default beats `--processes 1` by ~2.2×), so this is parallel-vs-parallel on identical hardware, not wikrs-parallel vs WE-single-core. Reproduce: `cargo xtask bench-compare <dump.xml>` (real) or `cargo xtask make-sample-dump && cargo xtask bench-compare target/bench-dump.xml` (synthetic); the harness prints each side's wall time, throughput, **and peak RSS** (via `/usr/bin/time`), so the memory numbers in this README are reproducible from the same command that produces the speed numbers.
@@ -95,9 +134,9 @@ _Last updated: 2026-07-06_
 
   | Implementation | Throughput | Notes |
   |---|---|---|
-  | `wikrs` AST path (parse→plain, **default**) | ~136 MiB/s | Stage 2 engine — **≥ strip throughput** while also emitting diagnostics; structured where it can, strip-fallback for Unsupported blocks |
-  | `wikrs::extract::strip` | ~118 MiB/s | Stage 1 extractor → clean text (five allocating passes) |
-  | `parse_wiki_text` (reference) | ~255 MiB/s | community Rust parser → AST (no text out), 2018 |
+  | `wikrs` AST path (parse→plain, **default**) | ~131 MiB/s | Stage 2 engine — **≥ strip throughput** while also emitting diagnostics; structured where it can, strip-fallback for Unsupported blocks |
+  | `wikrs::extract::strip` | ~116 MiB/s | Stage 1 extractor → clean text (five allocating passes) |
+  | `parse_wiki_text` (reference) | ~298 MiB/s | community Rust parser → AST (no text out), 2018 |
 
   > The Stage 2 **AST path** (parse → plain text) runs at **roughly the same throughput as the Stage 1 `strip`** while producing both text **and** diagnostics — the af0c5f0 DoS-robustness fix traded ~10% AST throughput for linear-on-adversarial-input safety, which is why it lands on par with strip rather than ahead of it. It **does not expand templates** — it drops them with a `W-TEMPLATE` warning and keeps the surrounding prose. Expanding templates (à la Bliki) would mean a Lua/Scribunto engine and ~2 orders of magnitude slower (Bliki runs at ~0.4 MB/s) — surrendering the one advantage wikrs has. So: honest drop + flag, keep the speed.
 
@@ -125,7 +164,7 @@ _Last updated: 2026-07-06_
 
 ## Status & contributing
 
-Pre-1.0 and moving fast — the design docs above are the source of truth. No API stability guarantees yet. Issues and discussion welcome.
+Pre-1.0 and moving fast — the design docs above are the source of truth. No API stability guarantees yet. Real-world workloads, minimal failing inputs, and focused patches are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md), [Issues](https://github.com/SFARL/wikrs/issues), and [Discussions](https://github.com/SFARL/wikrs/discussions).
 
 ## License
 
