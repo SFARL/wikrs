@@ -903,3 +903,12 @@
 - **Tests:** CI 新增 README quickstart 精确输出门;本地 quickstart 输出与文档一致。`actionlint` 全绿;Rust 1.97 下 `cargo fmt --all -- --check`、`cargo clippy --all-targets --all-features -- -D warnings`、`cargo test --all-features` 全绿(81 lib + 16 CLI + 集成/doc tests;1 条既有 HTML conformance ignored)。parser/输出契约未变,已有 table/parser 测试覆盖等价改写,无需新增 parserTests 或改 coverage baseline。
 - **Benchmark:** Rust 1.97 下当前本机 criterion 中位数:ast 132.7 MiB/s、strip 116.9 MiB/s、parse_wiki_text 300.6 MiB/s;README scoreboard 与日期同步。
 - **Regression?** none;相对紧邻基线 ast +1.3%、strip +1.6%、参考项 +0.9%,均在噪声阈值内。
+
+---
+
+## [2026-08-02] v0.4 真实 dump 证据刷新 + Linux ARM64 发布面
+
+- **Change:** 下载并校验 Wikimedia 2026-07 simplewiki `pages-articles-multistream`(381,224,225 bytes)+index(5,200,582 bytes),在 v0.4 release line 上重跑全量 `--stats --index`;README 首屏/scoreboard 与 TESTING 改用新鲜数字,旧 enwiki 证据明确标为 pre-v0.4 scale check。另用真实 pagwiki 2026-07 `pages-meta-history`(31,512,135 bytes,MD5 校验一致)验收错误边界;release matrix 新增原生 Linux aarch64,README 标明未签名 macOS 包优先以 `cargo install` 替代。
+- **Tests:** simplewiki 全量 exit 0:`pages=282900 clean=277418 (98.1%)`;诊断分层 `zero-diag=3740 warned=277070 unsupported=73873`(warning/unsupported 可重叠)。pagwiki history exit 1,错误明确指出首篇多 `<text>`、不支持 `pages-meta-history`、应改用 `pages-articles`;无静默拼接。纯证据/发布配置改动,parser 行为与 coverage baseline 未变。
+- **Benchmark:** full-dump wall 7.65 s,peak RSS 215,859,200 bytes(206 MiB);criterion 热路径未改,本轮 ast 130.8 / strip 114.8 / reference 298.5 MiB/s。
+- **Regression?** none;criterion ast 相邻基线 -1.5%,在项目 3–5% 噪声带内且无热路径改动。当前 release-line clean 从旧 simplewiki 的 98.0% 升至 98.1%,真实 dump 边界按设计硬失败且文案可操作。

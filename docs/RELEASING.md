@@ -52,8 +52,8 @@ practice, including the gotchas.
     red or running CI.**
 11. **Tag:** `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag starts the
     `Release binaries` workflow, which builds and smoke-tests native Linux
-    x86_64, Intel Mac, and Apple Silicon Mac archives, writes `SHA256SUMS`, and
-    creates the GitHub release. Wait for that workflow to finish successfully.
+    x86_64/aarch64 and Intel/Apple Silicon Mac archives, writes `SHA256SUMS`,
+    and creates the GitHub release. Wait for that workflow to finish successfully.
     To rebuild an existing release, dispatch the workflow with its tag:
     `gh workflow run release.yml -f tag=vX.Y.Z`.
 12. **Publish:** `cargo publish` (crates.io token must be configured — the
