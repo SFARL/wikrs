@@ -356,7 +356,8 @@ fn parse_table(block: &str) -> Option<Node<'_>> {
                 }
             }
             started = true;
-        } else if let Some(rest) = l.strip_prefix('|') {
+        } else {
+            let rest = l.strip_prefix('|')?;
             for cell in rest.split("||") {
                 let (attrs, content) = cell_split(cell);
                 if attrs.is_some_and(spanning_attrs) {
@@ -365,8 +366,6 @@ fn parse_table(block: &str) -> Option<Node<'_>> {
                 current.push(parse_inline(&tokenizer::inline(content)));
             }
             started = true;
-        } else {
-            return None; // not table markup (multi-line cell, …) → Unsupported
         }
     }
     if !current.is_empty() {
