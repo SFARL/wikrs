@@ -50,13 +50,20 @@ practice, including the gotchas.
 10. **Push and wait for CI:** `git push origin main`, then
     `gh run list --limit 1` until `completed success`. **Do not publish on a
     red or running CI.**
-11. **Tag:** `git tag vX.Y.Z && git push origin vX.Y.Z`.
+11. **Tag:** `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag starts the
+    `Release binaries` workflow, which builds and smoke-tests native Linux
+    x86_64, Intel Mac, and Apple Silicon Mac archives, writes `SHA256SUMS`, and
+    creates the GitHub release. Wait for that workflow to finish successfully.
+    To rebuild an existing release, dispatch the workflow with its tag:
+    `gh workflow run release.yml -f tag=vX.Y.Z`.
 12. **Publish:** `cargo publish` (crates.io token must be configured — the
     account owner runs this). Verify:
     `curl -s -A "wikrs-release (contact email)" https://crates.io/api/v1/crates/wikrs`
     → `max_version == X.Y.Z`.
-13. **GitHub Release:**
-    `gh release create vX.Y.Z --title "wikrs X.Y.Z — <headline>" --notes "<CHANGELOG section + validation numbers>"`.
+13. **GitHub Release notes:** the workflow has already created the release and
+    attached binaries. Replace its generated title and notes with the curated
+    release summary:
+    `gh release edit vX.Y.Z --title "wikrs X.Y.Z — <headline>" --notes "<CHANGELOG section + validation numbers>"`.
 14. **Record it:** WORKLOG release entry (what shipped, the mechanical steps'
     outcomes, any surprises) → commit `log vX.Y.Z <n>MB/s` → push.
 

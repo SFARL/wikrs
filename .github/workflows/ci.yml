@@ -31,3 +31,9 @@ jobs:
 
       - name: Test
         run: cargo test --all-features
+
+      - name: Verify README quick start
+        run: |
+          actual="$(cargo run --quiet -- --input examples/quickstart.xml --format jsonl)"
+          expected='{"title":"Earth","text":"Earth is a planet.","diagnostics":[]}'
+          test "${actual}" = "${expected}"

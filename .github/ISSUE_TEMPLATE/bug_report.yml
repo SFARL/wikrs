@@ -1,0 +1,68 @@
+name: Bug report
+description: Report incorrect output, a crash, or a dump-reading failure.
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping wikrs improve. A minimal wikitext or XML sample is the fastest route to a fix. Remove private content before posting.
+  - type: input
+    id: version
+    attributes:
+      label: wikrs version
+      description: Run `wikrs --version` or provide the git commit.
+      placeholder: wikrs 0.4.0
+    validations:
+      required: true
+  - type: dropdown
+    id: output
+    attributes:
+      label: Output path
+      options:
+        - text
+        - jsonl
+        - sections
+        - markdown
+        - Rust library API
+        - dump reader
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: Minimal input
+      description: Paste the smallest wikitext or XML sample that reproduces the problem.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or code
+      description: Include the exact CLI command or Rust call you used.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual output and diagnostics
+      description: Include stderr and diagnostics when available.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected output
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues for this input or behavior.
+          required: true
