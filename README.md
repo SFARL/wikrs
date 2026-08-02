@@ -9,7 +9,7 @@
 
 Turn Wikipedia XML dumps directly into clean text, JSONL, RAG-ready sections, or GFM Markdown. When wikrs cannot faithfully handle a construct, it emits a diagnostic instead of silently returning plausible but wrong output.
 
-Validated on the full English Wikipedia: 7.19 million articles in 7.4 minutes on a laptop with parallel multistream decoding, with 98.0% residual-markup-clean conversion. On a full simplewiki dump, wikrs is measured at about 32x WikiExtractor throughput.
+Latest full-dump validation (simplewiki 2026-07, 282,900 articles): **7.65 seconds** with parallel multistream decoding and **98.1% residual-markup-clean**. 73,873 pages (26.1%) reported at least one unsupported construct instead of silently guessing.
 
 ## Quick start
 
@@ -36,7 +36,7 @@ wikrs --input enwiki-latest-pages-articles-multistream.xml.bz2 \
   --format sections > sections.jsonl
 ```
 
-Install the Rust library with `cargo add wikrs`. Prebuilt Linux x86_64, Intel Mac, and Apple Silicon Mac binaries are attached to each GitHub release.
+Install the Rust library with `cargo add wikrs`. GitHub releases include prebuilt Linux x86_64 and aarch64 binaries. Intel and Apple Silicon Mac archives are also available but are not signed or notarized, so macOS users should prefer `cargo install wikrs` to avoid Gatekeeper quarantine.
 
 ## Why wikrs?
 
@@ -134,14 +134,16 @@ _Last updated: 2026-08-02_
 
   | Implementation | Throughput | Notes |
   |---|---|---|
-  | `wikrs` AST path (parse→plain, **default**) | ~133 MiB/s | Stage 2 engine — **≥ strip throughput** while also emitting diagnostics; structured where it can, strip-fallback for Unsupported blocks |
-  | `wikrs::extract::strip` | ~117 MiB/s | Stage 1 extractor → clean text (five allocating passes) |
-  | `parse_wiki_text` (reference) | ~301 MiB/s | community Rust parser → AST (no text out), 2018 |
+  | `wikrs` AST path (parse→plain, **default**) | ~131 MiB/s | Stage 2 engine — **≥ strip throughput** while also emitting diagnostics; structured where it can, strip-fallback for Unsupported blocks |
+  | `wikrs::extract::strip` | ~115 MiB/s | Stage 1 extractor → clean text (five allocating passes) |
+  | `parse_wiki_text` (reference) | ~298 MiB/s | community Rust parser → AST (no text out), 2018 |
 
   > The Stage 2 **AST path** (parse → plain text) runs at **roughly the same throughput as the Stage 1 `strip`** while producing both text **and** diagnostics — the af0c5f0 DoS-robustness fix traded ~10% AST throughput for linear-on-adversarial-input safety, which is why it lands on par with strip rather than ahead of it. It **does not expand templates** — it drops them with a `W-TEMPLATE` warning and keeps the surrounding prose. Expanding templates (à la Bliki) would mean a Lua/Scribunto engine and ~2 orders of magnitude slower (Bliki runs at ~0.4 MB/s) — surrendering the one advantage wikrs has. So: honest drop + flag, keep the speed.
 
   Run it yourself: `cargo bench --bench compare` (or `scripts/bench.sh` in the repo, which wraps it with a recordable summary).
-- **Conversion rate (residual-markup floor):** on the **full English Wikipedia** (enwiki 2026-06, **7,189,653 articles**, 26.4 GB `.bz2` streamed whole) **98.0% of pages convert clean** — no leaked `{{`/`[[`/`{|` markup in the output (`wikrs --input dump.xml.bz2 --stats`; 7.4 min with `--index` parallel decoding, 38 min single-stream; zero crashes). The full **simplewiki** dump (281,799 articles) measures an identical **98.0%**, so the rate generalizes across corpora rather than being tuned to one wiki. On the 1,077 synthetic parserTests cases it's **98.1%** (`cargo test --test parser_tests stage1_conversion_rate`). This is a *leniency floor* — it catches markup that **leaked**, not correctness-vs-Parsoid (that's the Stage 2 differential below). Fixing the dominant **`]]`** leak — File/image captions with a nested `[[wikilink]]`, where flat matching closed the media link at the *inner* `]]` and leaked the caption tail + outer `]]` — plus a brace-aware table-depth counter (so a `{{frac|1|12|}}` in a cell no longer fragments the table) took clean conversion from 91.9% to **98.0%** (measured on simplewiki, before the enwiki run). The residual is led by **`|}`** (1.2%) — overwhelmingly colspan/rowspan **grid tables that wikrs deliberately flags** (`U-TABLE`) rather than silently flatten, not corruption.
+- **Current full-dump release check:** on the **2026-07 simplewiki** multistream dump, the v0.4 release line processed **282,900 articles in 7.65 s** with the companion index, using **206 MiB peak RSS**. It completed with exit code 0 and **277,418 pages (98.1%) residual-markup-clean**. This is a *leniency floor* — it catches leaked `{{ }}`, `[[ ]]`, or `{| |}` markers, not semantic correctness vs Parsoid.
+- **Diagnostics at dump scale:** **3,740 pages (1.3%)** had zero diagnostics, **277,070 (98.0%)** had at least one warning, and **73,873 (26.1%)** had at least one unsupported/error diagnostic. Warning and unsupported counts overlap because one page can contain both. This is the current evidence behind the honesty claim: unsupported input is reported at scale rather than folded into a clean-looking success number.
+- **Earlier scale check:** the pre-v0.4 **2026-06 enwiki** run processed **7,189,653 articles** from the 26.4 GB compressed dump in 7.4 min with `--index` (38 min single-stream), with 98.0% residual-markup-clean and zero crashes. It remains evidence that the streaming architecture scales to enwiki, but it predates v0.4's diagnostics and stricter dump-boundary changes; the current release gate is the simplewiki run above. On the 1,077 synthetic parserTests cases the residual metric is 98.1% (`cargo test --test parser_tests stage1_conversion_rate`).
 - **Stage 2 parser coverage** (parserTests, 1077 cases): **49.1%** parse with **zero diagnostics** — fully inside the engine's declared support range (paragraphs, headings, bold/italic, internal + external links, flat, nested & definition lists, preformatted blocks, simple tables, refs/nowiki/comments, inline HTML formatting tags, presentational HTML containers `<div>`/`<center>`/`<blockquote>`/`<p>`, shown transclusion tags `<noinclude>`/`<onlyinclude>`, and HTML lists `<ul>`/`<ol>`/`<li>` unwrapped to their text). Inline templates are **dropped with a `W-TEMPLATE` warning** (prose kept, honestly flagged → *not* counted as fully supported). Track: `cargo test --test parser_tests stage2_coverage_rate`.
 - **Stage 2 differential — the "three numbers"** (layer 2 of [docs/TESTING.md](docs/TESTING.md); the headline Stage-2 DoD): wikrs's extracted prose vs **Parsoid's** rendered HTML over a fixed, committed sample of real pages. Seed run (**18 featured-class articles**, fetched 2026-06-27):
     - **99.7% word-precision** (93.2% strict phrase-precision) — of the words wikrs emits, 99.7% are corroborated by the article (**18/18 pages fully faithful, zero silent**). The phrase/word gap is table-cell reordering (same words, different adjacency than Parsoid's grid), which order-robust word-precision correctly treats as faithful — not garbling.
